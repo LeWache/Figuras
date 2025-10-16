@@ -27,7 +27,7 @@ def lower_odd(n):
         return int(n) - 1
 
 
-def counter_axes(i, ncols, nrows):
+def counter_axes(i, ncols):
     y_axes = i % ncols
     x_axes = i // ncols
     return x_axes, y_axes
@@ -49,7 +49,7 @@ line_kwargs = {
     'linestyle': '-.'
 }
 
-points_kwargs = {
+point_kwargs = {
     'alpha': 0.8,
     'markersize': 12,
     'marker': '.',
