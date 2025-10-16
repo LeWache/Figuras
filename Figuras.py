@@ -217,3 +217,20 @@ class PlotConfig:
             os.makedirs(directory, exist_ok=True)
             path = os.path.join(directory, name)
             self.fig.savefig(path + '.pdf', format='pdf')
+
+    def add_side_text(self, text_list: list):
+
+        for i in self.ncols:
+            for j in self.nrows:
+
+                if i == 0:
+                    self.write_on_axes(-0.35, 0.2, text_list[j][1], i, j, fontsize=self.fs, rotation=90)
+
+                if j == 0:
+                    self.write_on_axes(0.2, 1.2, text_list[i][0], i, j, fontsize=self.fs)
+
+    def write_on_axes(self, position: list, text: str, axes: list, **text_kwargs):
+
+        i, j = axes[0], axes[1]
+        self.ax[i,j].text(position[0], position[1], text,
+                              transform=self.ax[i,j].transAxes, **text_kwargs)
