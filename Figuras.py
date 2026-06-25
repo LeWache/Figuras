@@ -11,6 +11,8 @@ to have all None and then change values  --  np.full((8, 8), None, dtype=object)
 
 """
 
+
+
 import numpy as np
 import matplotlib.pyplot as plt
 from holoviews.plotting.bokeh.styles import font_size
@@ -39,7 +41,7 @@ def get_ncols_nrows_from_length(length, prefered_ncol=4):
         nrows = length
     else:
         ncols = length // prefered_ncol + 1
-        nrows = round(length / ncols)
+        nrows = round(length / ncols + 1e-3)
     return ncols, nrows
 
 
@@ -56,12 +58,23 @@ point_kwargs = {
     'linestyle': ' '
 }
 
+sub_plot_kwargs = {
+    "left"   : 0.15,    # left margin (0–1 as fraction of figure width)
+    "right"  : 0.95,    # right margin
+    "bottom" : 0.15,     # bottom margin
+    "top"    : 0.9,     # top margin
+    "wspace" : 0.35,    # width space between columns
+    "hspace" : 0.55      # height space between rows
+}
+
 
 class PlotConfig:
     def __init__(self, Title: str = '', ncols: int = 1, nrows: int = 1,
                  plot_size: tuple = (10, 6), n_ticks: int = 7,
                  fs: float = 15, fs2: float = 12, ft: float = 15,
-                 **fig_kwargs):
+                 lt: float = 10, wt: float =1.5,
+                 factor_x_dist=.2, factor_y_dist=.2,
+                 **fig_kwargs: dict):
 
         self.plot_size = plot_size  # Default size x axes of plots
         self.ncols = ncols
@@ -70,77 +83,106 @@ class PlotConfig:
         self.fs = fs  # Default fontsize for labels
         self.fs2 = fs2  # Default fontsize for legend
         self.ft = ft  # Default fontsize for ticks
+        self.lt = lt
+        self.wt = wt
+
         self.Title = Title
 
         self.fig, self.ax = plt.subplots(figsize=[self.plot_size[0], self.plot_size[1]], ncols=ncols, nrows=nrows,
                                          squeeze=False, **fig_kwargs)
         self.fig.suptitle(Title, fontsize=self.fs)
 
+        sharex = fig_kwargs.get('sharex', False)
+        sharey = fig_kwargs.get('sharey', False)
+
+        if sharex is False:
+            sub_plot_kwargs['wspace'] = sub_plot_kwargs['wspace']*(1 + factor_x_dist*(self.ncols-1))
+        if sharey is False:
+            sub_plot_kwargs['hspace'] = sub_plot_kwargs['hspace']*(1 + factor_y_dist*(self.nrows-1))
+
+        if sharex is True:
+            sub_plot_kwargs['wspace'] = sub_plot_kwargs['wspace']*(1 + factor_x_dist*(self.ncols-1)/2)
+        if sharey is True:
+            sub_plot_kwargs['hspace'] = sub_plot_kwargs['hspace']*(1 + factor_y_dist*(self.nrows-1)/2)
+
+        self.fig.subplots_adjust(**sub_plot_kwargs)
+
+
     @property
     def axes(self):
         return self.ax.flatten()
 
     def features(
-            self, label_x: str, label_y: str, color: str = 'grey',
-            x_ticks: list | None = None, y_ticks: list | None = None,
-            x_ticks_color: str | None = None, y_ticks_color: str | None = None,
+            self, label_x: str, label_y: str, color: str = 'black',
             add_lbl: bool = True, position: str = 'best', boxeo: tuple | None = None,
-            cols_lgnd: int = 1, savefig: bool = False
+            cols_lgnd: int = 1, savefig: bool = False, ax=None
     ):
-        """
+        # Use a specific axes if provided, otherwise take the first
+        if ax is None:
+            ax = self.ax.flat[0] if hasattr(self.ax, 'flat') else self.ax
 
-        plots something really cool
+        # Axis labels
+        ax.set_xlabel(label_x, fontsize=self.fs)
+        ax.set_ylabel(label_y, fontsize=self.fs)
 
-        :param label_x: the x label
-        :param label_y:
-        :param color:
-        :param x_ticks:
-        :param y_ticks:
-        :param x_ticks_color:
-        :param y_ticks_color:
-        :param add_lbl:
-        :param position:
-        :param boxeo:
-        :param cols_lgnd:
-        :param savefig:
-        :return:
-        """
+        ax.tick_params(
+            axis='both',
+            labelsize=self.ft,
+            length=self.lt,
+            width=self.wt,
+            direction='out',
+        )
+        ax.minorticks_on()
+        ax.tick_params(
+            which='minor',
+            length=self.lt/2,
+            width=self.wt/1.5,
+            direction='out',
+        )
 
-        plt.xlabel(label_x, fontsize=self.fs)
-        plt.ylabel(label_y, fontsize=self.fs)
-
-        if x_ticks is not None or x_ticks_color is not None:
-            plt.xticks(x_ticks, fontsize=self.ft, color=x_ticks_color)
-        else:
-            plt.xticks(fontsize=self.ft)
-        if y_ticks is not None or y_ticks_color is not None:
-            plt.yticks(y_ticks, fontsize=self.ft, color=y_ticks_color)
-        else:
-            plt.yticks(fontsize=self.ft)
-
+        # Legend
         if add_lbl:
-            plt.legend(loc=position, fontsize=self.fs2, ncol=cols_lgnd, fancybox=True, shadow=True,
-                       bbox_to_anchor=boxeo)
+            ax.legend(loc=position, fontsize=self.fs2, ncol=cols_lgnd,
+                      fancybox=True, shadow=True, bbox_to_anchor=boxeo)
 
-        plt.grid(True, color=color, linestyle='-.', linewidth=0.5, alpha=0.6)
+        # Grid
+        ax.grid(True, color=color, linestyle='-.', linewidth=0.5, alpha=0.6)
+
+        # Show and save
         plt.show()
         if savefig:
-            plt.savefig(self.Title + '.pdf', format='pdf')
+            self.fig.savefig(self.Title + '.pdf', format='pdf')
+
+    # def double_y_scale(self, y_label, color):
 
     def subplot_features(
-            self, label: list | None = None, color: str = 'grey',
+            self, labels: list | None = None, color: str = 'black',
             add_lbl: bool = True, position: str = 'best', boxeo: tuple | None = None,
             cols_lgnd: int = 1, savefig: bool = False
     ):
 
+
         for i, axs in enumerate(self.fig.axes):
-            if label is not None:
-                if label[i][0] is not None:
-                    axs.set_xlabel(label[i][0], fontsize=self.fs)
-                if label[i][1] is not None:
-                    axs.set_ylabel(label[i][1], fontsize=self.fs)
-            axs.tick_params(axis='both', labelsize=self.ft)
+            if labels is not None:
+                if labels[i][0] is not None:
+                    axs.set_xlabel(labels[i][0], fontsize=self.fs)
+                if labels[i][1] is not None:
+                    axs.set_ylabel(labels[i][1], fontsize=self.fs)
+
+            axs.tick_params(
+                            axis='both',
+                            labelsize=self.ft,
+                            length=self.lt,
+                            width=self.wt,
+                            direction='out',
+                            )
             axs.minorticks_on()
+            axs.tick_params(
+                            which='minor',
+                            length=self.lt/2,
+                            width=self.wt/1.5,
+                            direction='out',
+                            )
 
             if add_lbl:
                 axs.legend(loc=position, fontsize=self.fs2, ncol=cols_lgnd, fancybox=True, shadow=True,
@@ -233,4 +275,23 @@ class PlotConfig:
 
         i, j = axes[0], axes[1]
         self.ax[i,j].text(position[0], position[1], text,
-                              transform=self.ax[i,j].transAxes, **text_kwargs)
+                              transform=self.ax[i,j].transAxes, fontsize=self.fs/1.5,
+                          **text_kwargs)
+
+if __name__ == '__main__':
+
+    x = np.linspace(0, 1, 100)
+
+    # pc = PlotConfig()
+    # pc.ax[0,0].plot(x,y, label=r'$x^2$')
+    # pc.features('x', 'y')
+
+
+    pc = PlotConfig(ncols=5, nrows=5, sharex=False, sharey=False, factor_x_dist=0.2, factor_y_dist=0.2)
+
+    for i, ax in enumerate(pc.axes):
+        ax.plot(x, x**(i+1), label='')
+        ax.set_ylabel('y', fontsize=pc.fs)
+        ax.set_xlabel('x', fontsize=pc.fs)
+
+    pc.subplot_features(labels=None)
